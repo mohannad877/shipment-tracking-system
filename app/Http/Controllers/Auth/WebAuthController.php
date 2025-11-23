@@ -1,0 +1,62 @@
+<?php
+
+namespace App\Http\Controllers\Auth;
+
+use App\Http\Controllers\Controller;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\View\View;
+
+class WebAuthController extends Controller
+{
+    public function create(): View
+    {
+        return view('auth.login');
+    }
+
+    public function store(Request $request): RedirectResponse
+    {
+        $credentials = $request->validate([
+            'email' => ['required', 'email'],
+            'password' => ['required'],
+        ], [
+            'email.required' => 'يرجى إدخال البريد الإلكتروني',
+            'email.email' => 'صيغة البريد غير صحيحة',
+            'password.required' => 'يرجى إدخال كلمة المرور',
+        ]);
+
+        if (!Auth::attempt($credentials, $request->boolean('remember'))) {
+            return back()
+                ->withErrors(['email' => 'بيانات تسجيل الدخول غير صحيحة'])
+                ->onlyInput('email');
+        }
+
+        $request->session()->regenerate();
+
+        return redirect()->intended($this->redirectPath());
+    }
+
+    public function destroy(Request $request): RedirectResponse
+    {
+        Auth::guard('web')->logout();
+
+        $request->session()->invalidate();
+        $request->session()->regenerateToken();
+
+        return redirect()->route('login')->with('status', 'تم تسجيل الخروج بنجاح');
+    }
+
+    protected function redirectPath(): string
+    {
+        $user = Auth::user();
+
+        return match ($user?->role) {
+            'admin' => route('dashboard.admin'),
+            'party1' => route('dashboard.party1'),
+            'party2' => route('dashboard.party2'),
+            default => route('dashboard.overview'),
+        };
+    }
+}
+
